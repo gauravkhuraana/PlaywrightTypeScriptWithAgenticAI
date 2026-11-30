@@ -46,7 +46,7 @@ test.describe('Todo app', () => {
     await todoPage.addTodos('Check the structure');
 
     // ARIA snapshot: a readable, stable alternative to screenshots for structure checks.
-    await expect(todoPage.page.getByRole('main')).toMatchAriaSnapshot(`
+    await expect(todoPage.page.locator('body')).toMatchAriaSnapshot(`
       - checkbox "Mark all as complete"
       - list:
         - listitem:
