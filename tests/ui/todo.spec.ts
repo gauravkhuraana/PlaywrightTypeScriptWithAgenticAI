@@ -47,7 +47,7 @@ test.describe('Todo app', () => {
 
     // ARIA snapshot: a readable, stable alternative to screenshots for structure checks.
     await expect(todoPage.page.locator('body')).toMatchAriaSnapshot(`
-      - checkbox "Mark all as complete"
+      - checkbox /Mark all as complete/
       - list:
         - listitem:
           - checkbox "Toggle Todo"
