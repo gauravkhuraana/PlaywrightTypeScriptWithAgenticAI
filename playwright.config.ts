@@ -1,184 +1,54 @@
 import { defineConfig, devices } from '@playwright/test';
-import { TestOptions } from './src/types/test-options';
+
+// Load variables from a local `.env` file if one exists (built into Node, no dotenv needed).
+try {
+  process.loadEnvFile();
+} catch {
+  // No .env file - defaults below are used.
+}
+
+const isCI = !!process.env.CI;
 
 /**
- * See https://playwright.dev/docs/test-configuration.
+ * Playwright configuration.
+ * Docs: https://playwright.dev/docs/test-configuration
  */
-export default defineConfig<TestOptions>({
-  // Test directory
+export default defineConfig({
   testDir: './tests',
-  
-  // Run tests in files in parallel
   fullyParallel: true,
-  
-  // Fail the build on CI if you accidentally left test.only in the source code
-  forbidOnly: !!process.env.CI,
-  
-  // Retry on CI only
-  retries: process.env.CI ? 2 : 0,
-  
-  // Opt out of parallel tests on CI
-  workers: process.env.CI ? 1 : undefined,
-  
-  // Global setup and teardown
-  globalSetup: require.resolve('./global-setup'),
-  globalTeardown: require.resolve('./global-teardown'),
-  
-  // Reporter configuration
+  forbidOnly: isCI, // fail CI if someone left `test.only` in the code
+  retries: isCI ? 2 : 0,
+  workers: isCI ? 2 : undefined,
+  timeout: 30_000,
+  expect: { timeout: 5_000 },
+
   reporter: [
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['json', { outputFile: 'test-results/results.json' }],
-    ['junit', { outputFile: 'test-results/junit.xml' }],
-    ['allure-playwright', { 
-      outputFolder: 'allure-results',
-      suiteTitle: true,
-      categories: [
-        {
-          name: 'Broken tests',
-          matchedStatuses: ['broken']
-        },
-        {
-          name: 'Failed tests',
-          matchedStatuses: ['failed']
-        }
-      ]
-    }],
-    ['./src/reporters/custom-reporter.ts']
+    ['list'],
+    ['html', { open: 'never' }],
+    ['allure-playwright'],
+    // GitHub annotations + a JUnit file for CI dashboards.
+    ...(isCI ? ([['github'], ['junit', { outputFile: 'test-results/junit.xml' }]] as const) : []),
   ],
-  
-  // Shared settings for all projects
+
   use: {
-    // Base URL for all tests
-    baseURL: process.env.BASE_URL || 'https://example.com',
-    
-    // Collect trace when retrying the failed test
+    baseURL: process.env.BASE_URL ?? 'https://demo.playwright.dev/todomvc/',
+    testIdAttribute: 'data-testid',
     trace: 'on-first-retry',
-    
-    // Record video on failure
-    video: 'retain-on-failure',
-    
-    // Take screenshot on failure
     screenshot: 'only-on-failure',
-    
-    // Global test timeout
-    actionTimeout: 30 * 1000,
-    navigationTimeout: 60 * 1000,
-    
-    // Accept downloads
-    acceptDownloads: true,
-    
-    // Ignore HTTPS errors
-    ignoreHTTPSErrors: true,
-    
-    // Custom test options
-    environment: process.env.TEST_ENV || 'staging',
-    apiBaseURL: process.env['API_BASE_URL'] || 'https://httpbin.org',
-    
-    // User agent
-    userAgent: 'Playwright Test Automation Framework'
+    video: 'retain-on-failure',
   },
-  
-  // Test output directory
-  outputDir: 'test-results',
-  
-  // Expect configuration
-  expect: {
-    // Maximum time expect() should wait for the condition to be met
-    timeout: 10 * 1000,
-    
-    // Threshold for screenshot comparison
-    threshold: 0.2,
-    
-    // Mode for screenshot comparison
-    mode: 'default'
-  },
-  
-  // Configure projects for major browsers
+
+  // UI tests run in every browser. API tests get their own project (no browser needed).
+  // AI checks run in Chromium only, to keep API costs down.
   projects: [
-    {
-      name: 'setup',
-      testMatch: '**/global.setup.ts',
-      teardown: 'cleanup'
-    },
-    {
-      name: 'cleanup',
-      testMatch: '**/global.teardown.ts'
-    },
-    
-    // Desktop browsers
-    {
-      name: 'chromium',
-      use: { 
-        ...devices['Desktop Chrome'],
-        channel: 'chrome'
-      },
-      dependencies: ['setup']
-    },
-    {
-      name: 'firefox',
-      use: { 
-        ...devices['Desktop Firefox']
-      },
-      dependencies: ['setup']
-    },
-    {
-      name: 'webkit',
-      use: { 
-        ...devices['Desktop Safari']
-      },
-      dependencies: ['setup']
-    },
-    
-    // Mobile browsers
-    {
-      name: 'mobile-chrome',
-      use: { 
-        ...devices['Pixel 5']
-      },
-      dependencies: ['setup']
-    },
-    {
-      name: 'mobile-safari',
-      use: { 
-        ...devices['iPhone 12']
-      },
-      dependencies: ['setup']
-    },
-    
-    // Tablet browsers
-    {
-      name: 'tablet',
-      use: { 
-        ...devices['iPad Pro']
-      },
-      dependencies: ['setup']
-    },
-    
-    // API testing
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /api\// },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /(api|ai)\// },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /(api|ai)\// },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(api|ai)\// },
     {
       name: 'api',
-      testMatch: '**/api/**/*.spec.ts',
-      use: {
-        baseURL: process.env['API_BASE_URL'] || 'https://httpbin.org'
-      }
+      testMatch: /api\/.*\.spec\.ts/,
+      use: { baseURL: process.env.API_BASE_URL ?? 'https://jsonplaceholder.typicode.com' },
     },
-    
-    // Visual regression testing
-    {
-      name: 'visual-chromium',
-      testMatch: '**/visual/**/*.spec.ts',
-      use: { 
-        ...devices['Desktop Chrome'],
-        channel: 'chrome'
-      },
-      dependencies: ['setup']
-    }
   ],
-  
-  // Development server configuration
-  webServer: process.env.START_SERVER ? {
-    command: 'npm start',
-    port: 3000,
-    reuseExistingServer: !process.env.CI
-  } : undefined
 });
