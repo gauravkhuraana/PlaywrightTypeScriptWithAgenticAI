@@ -84,6 +84,8 @@ test('completes a todo', { tag: '@smoke' }, async ({ todoPage }) => {
 
 The `todoPage` fixture creates the page object and opens the app, so the test only describes behaviour. To add a page object, create a class in `src/pages/` and add one entry to `src/fixtures/index.ts`.
 
+For how page objects, fixtures, types and test data are defined and named, see **[docs/SYMBOL_DEFINITIONS.md](docs/SYMBOL_DEFINITIONS.md)**.
+
 ## Working with AI
 
 ### 1. Playwright test agents (plan → generate → heal)
